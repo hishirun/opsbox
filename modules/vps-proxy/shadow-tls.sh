@@ -536,8 +536,8 @@ EOF
 
 uninstall_stls() {
     if [ ! -f "$SERVICE_FILE" ]; then log_error "Shadow-TLS 未安装"; return 0; fi
-    read -p "确认卸载 Shadow-TLS？[输入 yes 确认]: " a
-    [ "$a" != "yes" ] && { log_info "已取消"; return 0; }
+    read -r -p "确认卸载 Shadow-TLS？[y/N]: " a
+    case "$a" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
 
     local stls_port backend_port backend_type snell_major_version snell_original_listen
     stls_port=$(get_meta_value STLS_PORT 2>/dev/null)

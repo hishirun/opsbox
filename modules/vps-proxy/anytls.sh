@@ -701,8 +701,8 @@ install_anytls() {
 
 uninstall_anytls() {
     if [ ! -f "$SERVICE_FILE" ] && [ ! -f "$META_FILE" ] && [ ! -f "$LEGACY_META_FILE" ]; then log_error "AnyTLS 未安装"; return 0; fi
-    read -r -p "确认卸载 sing-box AnyTLS？不会删除其他 sing-box 配置 [输入 yes 确认]: " answer
-    [ "$answer" = "yes" ] || { log_info "已取消"; return 0; }
+    read -r -p "确认卸载 sing-box AnyTLS？不会删除其他 sing-box 配置 [y/N]: " answer
+    case "$answer" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
     systemctl disable "$SERVICE_NAME" >/dev/null 2>&1 || true
     rm -f "$SERVICE_FILE"

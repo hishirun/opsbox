@@ -2,6 +2,21 @@
 set -euo pipefail
 
 # Installs source files only. Service installation is a separate menu action.
+auto_run=1
+if [[ ${OPSBOX_NO_RUN:-0} == 1 ]]; then
+    auto_run=0
+fi
+for arg in "$@"; do
+    case "$arg" in
+        --no-run) auto_run=0 ;;
+        --run) auto_run=1 ;;
+        -h|--help)
+            printf '用法: install.sh [--no-run]\n'
+            printf '  --no-run   仅安装/更新，不自动进入交互菜单\n'
+            exit 0 ;;
+    esac
+done
+
 ref=${OPSBOX_REF:-main}
 destination=${OPSBOX_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opsbox}
 case "$destination" in
@@ -45,12 +60,29 @@ else
     bin_dir="$HOME/.local/bin"
 fi
 mkdir -p "$bin_dir"
-if [[ -L "$bin_dir/opsbox" ]] || { [[ -e "$bin_dir/opsbox" ]] && ! grep -q '^# OpsBox launcher$' "$bin_dir/opsbox"; }; then
-    echo "已安装到 $destination；$bin_dir/opsbox 已存在，未覆盖。"
-else
+
+install_launcher() {
+    local name="$1"
+    if [[ -L "$bin_dir/$name" ]] || { [[ -e "$bin_dir/$name" ]] && ! grep -q '^# OpsBox launcher$' "$bin_dir/$name"; }; then
+        return 1
+    fi
     # A wrapper keeps source-relative module paths valid.
-    printf '#!/usr/bin/env bash\n# OpsBox launcher\nexec bash %q "$@"\n' "$destination/opsbox.sh" > "$work/launcher"
-    chmod 0755 "$work/launcher"
-    mv "$work/launcher" "$bin_dir/opsbox"
-    printf '已安装 OpsBox：%s\n运行：%s/opsbox\n' "$destination" "$bin_dir"
+    printf '#!/usr/bin/env bash\n# OpsBox launcher\nexec bash %q "$@"\n' "$destination/opsbox.sh" > "$work/launcher-$name"
+    chmod 0755 "$work/launcher-$name"
+    mv "$work/launcher-$name" "$bin_dir/$name"
+    return 0
+}
+
+if install_launcher opsbox; then
+    alias_note=''
+    if install_launcher ob; then
+        alias_note="（快捷别名：ob）"
+    fi
+    printf '已安装 OpsBox：%s\n运行：%s/opsbox%s\n' "$destination" "$bin_dir" "$alias_note"
+else
+    echo "已安装到 $destination；$bin_dir/opsbox 已存在，未覆盖。"
+fi
+
+if [[ "$auto_run" == 1 && -t 0 && -t 1 ]]; then
+    exec bash "$destination/opsbox.sh"
 fi

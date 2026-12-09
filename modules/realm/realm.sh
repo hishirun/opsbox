@@ -281,8 +281,11 @@ use_udp = true
 # 卸载realm
 uninstall_realm() {
     local confirm
-    read -r -p "将删除 Realm 服务和 $REALM_DIR 中的配置，确认请输入 yes: " confirm || return 1
-    [[ "$confirm" == yes ]] || { echo '已取消卸载。'; return 0; }
+    read -r -p "将删除 Realm 服务和 $REALM_DIR 中的配置，确认卸载？[y/N]: " confirm || return 1
+    case "$confirm" in
+        y|Y|yes|YES|Yes) ;;
+        *) echo '已取消卸载。'; return 0 ;;
+    esac
 
     systemctl stop realm
     systemctl disable realm

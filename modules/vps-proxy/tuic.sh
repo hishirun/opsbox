@@ -809,8 +809,8 @@ uninstall_tuic() {
         log_error "TUIC 未安装"
         return 0
     fi
-    read -r -p "$(echo -e "${YELLOW}确认卸载 TUIC？将删除配置、证书和备份 [输入 yes 确认]: ${NC}")" answer
-    [ "$answer" = "yes" ] || { log_info "已取消"; return 0; }
+    read -r -p "$(echo -e "${YELLOW}确认卸载 TUIC？将删除配置、证书和备份 [y/N]: ${NC}")" answer
+    case "$answer" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
     systemctl disable "$SERVICE_NAME" >/dev/null 2>&1 || true
     rm -f "$SERVICE_FILE" "$BIN_PATH"

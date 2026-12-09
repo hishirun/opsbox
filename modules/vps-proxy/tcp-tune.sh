@@ -147,8 +147,8 @@ show_current() {
 
 revert_tune() {
     if [ ! -f "$SYSCTL_FILE" ]; then log_info "未检测到本脚本的调优配置"; return 0; fi
-    read -p "$(echo -e "${YELLOW}确认移除本脚本的调优配置？[输入 yes 确认]: ${NC}")" a
-    [ "$a" != "yes" ] && { log_info "已取消"; return 0; }
+    read -r -p "$(echo -e "${YELLOW}确认移除本脚本的调优配置？[y/N]: ${NC}")" a
+    case "$a" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     rm -f "$SYSCTL_FILE" "$MODULES_FILE"
     sysctl --system >/dev/null 2>&1
     log_info "调优配置已移除。已生效的运行时值需重启后完全恢复默认。"

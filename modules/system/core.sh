@@ -412,6 +412,18 @@ confirm_word() {
   [[ "$answer" == "$expected" ]]
 }
 
+confirm_yes() {
+  local prompt="${1:-确认继续？[y/N] > }" answer=""
+  if [[ "${OPSBOX_YES:-0}" == "1" ]]; then
+    return 0
+  fi
+  read_tty answer "$prompt" ""
+  case "$answer" in
+    y|Y|yes|YES|Yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # ---------------- banner ----------------
 menu_width() {
   local columns="${DMITBOX_MENU_COLUMNS:-${COLUMNS:-}}" width=0
@@ -1361,7 +1373,7 @@ tcp_fixed_apply() {
   info "参数将固定保存；不会自动测速或随网络变化重新调整"
   info "不会覆盖当前网卡已有效 CAKE、HTB、TBF、NetEm 等手工 tc 规则"
   [[ -s "$DMIT_TCP_DEFAULT_FILE" ]] && info "现有 DMIT 默认参数将切换为固定通用参数"
-  confirm_word "FIXED" "确认应用固定调优请输入 FIXED > " || { info "已取消"; return 0; }
+  confirm_yes "确认应用固定调优？[y/N] > " || { info "已取消"; return 0; }
 
   tcp_backup_runtime_once || return 1
   rollback="$(mktemp -d /tmp/dmitbox-tcp-fixed.XXXXXX)" || {
@@ -1697,7 +1709,7 @@ tcpfit_install_reviewed() {
       warn "${TCPFIT_INSTALL_PATH} 已被其他文件占用"
     fi
     info "替换前会将原文件备份： ${TCPFIT_BACKUP_DIR}"
-    confirm_word "REPLACE" "确认替换请输入 REPLACE > " || { info "已取消"; return 0; }
+    confirm_yes "确认替换？[y/N] > " || { info "已取消"; return 0; }
   fi
 
   local -a missing=()
@@ -1803,7 +1815,7 @@ tcpfit_prepare_switch() {
   if [[ -s "$TUNE_SYSCTL_FILE" || -s "$DMIT_TCP_DEFAULT_FILE" ]]; then
     warn "检测到固定通用户 DMIT 默认 TCP 参数，不能与动态参数叠加"
     info "切换时将先按首次备份恢复原参数，再由 tcpfit 创建独立快照"
-    confirm_word "DYNAMIC" "确认切换到动态调优请输入 DYNAMIC > " || {
+    confirm_yes "确认切换到动态调优？[y/N] > " || {
       info "已取消切换"
       return 1
     }
@@ -1848,7 +1860,7 @@ tcpfit_run_interactive() {
   info "完整流程通常约 1-10 分钟，最长运行 60 分钟；Ctrl+C 可中断并返回工具箱"
   info "首次改动前会保存 tcpfit 独立快照，可从本菜单完整回滚"
   info "Swap 请继续使用 OpsBox 的 Swap 管理；在 tcpfit 中选择跳过添加 Swap"
-  confirm_word "TUNE" "确认打开动态调优请输入 TUNE > " || { info "已取消"; return 0; }
+  confirm_yes "确认打开动态调优？[y/N] > " || { info "已取消"; return 0; }
 
   local rc=0
   remote_script_execute "$TCPFIT_INSTALL_PATH" 3600 "动态调整" || rc=$?
@@ -1886,7 +1898,7 @@ tcpfit_shape_off() {
     return 0
   fi
   warn "只移除 HTB 出口整形；动态 sysctl 和 BBR/FQ 基础调优会保留"
-  confirm_word "OFF" "确认移除整形请输入 OFF > " || { info "已取消"; return 0; }
+  confirm_yes "确认移除整形？[y/N] > " || { info "已取消"; return 0; }
   command_with_timeout 60 "$TCPFIT_INSTALL_PATH" shape --off || {
     warn "移除出口整形失败，请查看 tcpfit 状态"
     return 1
@@ -1910,7 +1922,7 @@ tcpfit_rollback_all() {
   fi
   warn "将按 tcpfit 首次快照逐项恢复 sysctl，并移除 qdisc、服务和持久配置"
   info "不会删除 Swap；Swap 仍由 DMITBox 单独管理"
-  confirm_word "ROLLBACK" "确认完整回滚请输入 ROLLBACK > " || { info "已取消"; return 0; }
+  confirm_yes "确认完整回滚？[y/N] > " || { info "已取消"; return 0; }
   command_with_timeout 180 "$TCPFIT_INSTALL_PATH" rollback || {
     warn "动态调优回滚失败，请查看状态后重试"
     return 1
@@ -4286,7 +4298,7 @@ ssh_generate_authorized_key() {
   warn "将为 ${user} 自动生成一把新的 Ed25519 登录密钥"
   warn "私钥无密码，便于直接登录；保存后可在本地用 ssh-keygen -p 添加密码"
   info "私钥只在本次流程中临时生成，不会保存到服务器备份目录"
-  confirm_word "GENERATE" "确认生成请输入 GENERATE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认生成？[y/N] > " || { warn "已取消"; return 0; }
 
   (
     local key_dir="" private_file="" public_file="" public_key="" fingerprint="" save_name="" copied=0 private_shown=0
@@ -4324,8 +4336,8 @@ ssh_generate_authorized_key() {
     print_kv "建议文件名" "$save_name"
     print_kv "文件权限" "chmod 600 $save_name"
     print_kv "密钥指纹" "$fingerprint"
-    info "保存完成后输入 SAVED；未确认不会安装公钥"
-    if ! confirm_word "SAVED" "确认私钥已安全保存请输入 SAVED > "; then
+    info "请先保存上方私钥，确认后才会安装公钥"
+    if ! confirm_yes "确认私钥已安全保存？[y/N] > "; then
       warn "未确认保存，公钥没有安装；临时私钥将立即清理"
       return 1
     fi
@@ -4414,7 +4426,7 @@ ssh_remove_authorized_key() {
   path="${key_files[$((requested - 1))]}"
   selected_line="${key_lines[$((requested - 1))]}"
   warn "将移除：${key_fingerprints[$((requested - 1))]}"
-  confirm_word "REMOVE" "确认请输入 REMOVE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
   line="$(sed -n "${selected_line}p" "$path" 2>/dev/null || true)"
   line="${line%$'\r'}"
   if [[ "$line" != "${key_contents[$((requested - 1))]}" ]]; then
@@ -4651,7 +4663,7 @@ ssh_apply_recommended_hardening() {
   if [[ "$user" != "root" ]] && ! id -nG "$user" 2>/dev/null | tr ' ' '\n' | grep -Eq '^(sudo|wheel)$'; then
     warn "${user} 未检测到 sudo/wheel 管理组；加固后可能无法执行管理操作"
   fi
-  confirm_word "HARDEN" "确认加固请输入 HARDEN > " || { warn "已取消"; return 0; }
+  confirm_yes "确认加固？[y/N] > " || { warn "已取消"; return 0; }
   ssh_repair_authorized_keys "$user" || { warn "密钥权限检查失败，未修复 SSH 策略"; return 1; }
 
   snapshot="$(ssh_managed_snapshot_create)" || { warn "无法创建本次 SSH 配置快照"; return 1; }
@@ -4883,9 +4895,7 @@ ssh_password_only_disable_key_risky() {
   warn "高风险模式：仅密码登录（禁用密钥）"
   warn "该设置会全局禁用 SSH 公钥认证，而不只影响所选用户"
   warn "有锁门风险：务必保持当前 SSH 会话不断开"
-  local ans=""
-  read_tty ans "确认继续请输入 YES > " ""
-  if [[ "${ans}" != "YES" ]]; then
+  if ! confirm_yes "确认继续？[y/N] > "; then
     warn "已取消"
     return 0
   fi
@@ -5193,7 +5203,7 @@ ssh_menu() {
         pause_up
         ;;
       9)
-        if confirm_word "RESTORE" "确认恢复首次备份请输入 RESTORE > "; then
+        if confirm_yes "确认恢复首次备份？[y/N] > "; then
           ssh_restore_key_login || true
         else
           warn "已取消"
@@ -5713,7 +5723,7 @@ port_access_repair() {
 
   menu_section "防火墙"
   warn "下一步只新增 ${port}/${protocol} 的精确放行，不会清空其他规则"
-  confirm_word "OPEN" "确认放行请输入 OPEN > " || { info "已取消新增规则；旧版遗留规则仍已清理"; return 0; }
+  confirm_yes "确认放行？[y/N] > " || { info "已取消新增规则；旧版遗留规则仍已清理"; return 0; }
   firewall_allow_port_safe "$port" "$protocol" || return $?
   info "如果外网仍无法访问，请在 VPS 服务商控制台的安全组/云防火墙中放行 ${port}/${protocol}"
   info "还应检查服务自身的访问控制、容器端口映射和上游网络策略"
@@ -5734,8 +5744,7 @@ process_inspect_and_stop() {
   print_kv "可执行文件" "$(readlink -f "/proc/${pid}/exe" 2>/dev/null || echo N/A)"
   print_kv "工作目录" "$(readlink -f "/proc/${pid}/cwd" 2>/dev/null || echo N/A)"
   echo
-  read_tty answer "如需停止该进程请输入 TERM，直接回车取消 > " ""
-  [[ "$answer" == "TERM" ]] || { info "已取消"; return 0; }
+  confirm_yes "确认发送 SIGTERM 停止该进程？[y/N] > " || { info "已取消"; return 0; }
   if kill -TERM "$pid" 2>/dev/null; then
     sleep 1
     if kill -0 "$pid" >/dev/null 2>&1; then
@@ -5943,7 +5952,7 @@ swapfile_create() {
   fi
 
   warn "：${verb} ${SWAP_FILE} → ${size_mb} MiB"
-  confirm_word "$action" "确认请输入 ${action} > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
 
   pkg_install util-linux
   if ! have_cmd mkswap || ! have_cmd swapon || ! have_cmd swapoff; then
@@ -6034,7 +6043,7 @@ swapfile_remove() {
   [[ -f "$SWAP_CONF" ]] || { warn "脚本没有管理 ${SWAP_FILE}，拒绝删除未由脚本 Swap 文件"; return 1; }
   [[ -e "$SWAP_FILE" ]] || { warn "${SWAP_FILE} 不存在，仅清理配置"; }
   warn "将停用并删除脚本创建议 ${SWAP_FILE}"
-  confirm_word "REMOVE" "确认请输入 REMOVE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
   fstab_swap_backup_once || return 1
   if swapfile_is_active && ! swapoff "$SWAP_FILE"; then
     warn "Swap 正在使用且无法停用，未删除文件"
@@ -6120,7 +6129,7 @@ cleanup_preview() {
 cleanup_execute() {
   cleanup_preview
   echo
-  confirm_word "CLEAN" "确认清理请输入 CLEAN > " || { warn "已取消"; return 0; }
+  confirm_yes "确认清理？[y/N] > " || { warn "已取消"; return 0; }
 
   local before="0" after="0" freed_kb="0"
   before="$(df -Pk / 2>/dev/null | awk 'NR==2{print $4}' || echo 0)"
@@ -6162,7 +6171,7 @@ cleanup_menu() {
   while true; do
     menu_header "磁盘与日志清理" "清理前预览 · 限定目标 · 不做 autoremove"
     menu_item "1" "查看清理预览" "统计包缓存、journal 与根分区"
-    menu_item "2" "执行安全清理" "需要输入 CLEAN 确认"
+    menu_item "2" "执行安全清理" "安全清理包缓存与日志"
     menu_back_item
     local c=""
     read_tty c "请输入编号 > " ""
@@ -6203,7 +6212,7 @@ system_updates_check() {
 
 system_updates_apply() {
   warn "将安装当前发行版提供的常规更新；不会执行跨版本升级"
-  confirm_word "UPDATE" "确认更新请输入 UPDATE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认更新？[y/N] > " || { warn "已取消"; return 0; }
 
   export DEBIAN_FRONTEND=noninteractive
   export NEEDRESTART_MODE=a
@@ -6689,7 +6698,7 @@ fail2ban_restore_config_on_error() {
 
 fail2ban_install_configure() {
   warn "将安装 Fail2Ban，并启用 SSH 防爆破：5 次失败）10 分钟统计、封禁 1 小时"
-  confirm_word "ENABLE" "确认请输入 ENABLE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
   pkg_install fail2ban
   have_cmd fail2ban-client || { warn "Fail2Ban 安装失败或软件源中无此包"; return 1; }
 
@@ -6810,7 +6819,7 @@ fail2ban_unban_ip() {
 fail2ban_disable_sshd() {
   [[ -f "$FAIL2BAN_JAIL_FILE" ]] || { warn "未找到脚本创建的 Fail2Ban 配置"; return 1; }
   warn "将关闭脚本配置的 sshd jail；不会卸载 Fail2Ban"
-  confirm_word "DISABLE" "确认请输入 DISABLE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
   local had_original="0" rollback_file=""
   rollback_file="$(mktemp /tmp/dmitbox-fail2ban-disable.XXXXXX)" || {
     warn "无法创建临时回滚文件"
@@ -7618,7 +7627,7 @@ secure_site_choose_linked_service() {
       return 1
     fi
     warn "未配置关联服务：只能保护网站，无法阻止其他独立监听端口继续转发流程"
-    confirm_word "SKIP" "确认仅保护网站请输入 SKIP > " || { warn "已取消"; return 1; }
+    confirm_yes "确认仅保护网站？[y/N] > " || { warn "已取消"; return 1; }
     return 0
   fi
 
@@ -7651,7 +7660,7 @@ secure_site_choose_linked_service() {
   print_kv "触发动作" "停止服务并禁止自动重启"
   print_kv "恢复动作" "恢复原启动属性并启动服务"
   warn "Cloudflare 命中后， ${normalized}.service 的全部连接都会立即中断"
-  confirm_word "LINK" "确认关联请输入 LINK > " || { warn "已取消"; return 1; }
+  confirm_yes "确认关联？[y/N] > " || { warn "已取消"; return 1; }
   SECURE_SITE_SELECTED_LINKED_ENABLED="1"
   SECURE_SITE_SELECTED_LINKED_NAME="$normalized"
   SECURE_SITE_SELECTED_LINKED_BOOT="$boot_enabled"
@@ -8787,7 +8796,7 @@ secure_site_cdn_guard_enable() {
   info "恢复原始直连：本机 DNS 看到安装基线后，通常 1 分钟内自动恢复全部关联服务"
   warn "此方式会影响整个 Nginx，仅适用于本机没有其他 Nginx 网站的情况"
   warn "关联后整个服务都会停复；同一服务内的其他功能也会受影响"
-  confirm_word "GUARD" "确认启用请输入 GUARD > " || { warn "已取消"; return 0; }
+  confirm_yes "确认启用？[y/N] > " || { warn "已取消"; return 0; }
 
   rollback="$(secure_site_prepare_rollback)" || { warn "创建回滚备份失败"; return 1; }
   request_rate="$(secure_site_conf_value REQUEST_RATE 2>/dev/null || echo 10)"
@@ -8863,7 +8872,7 @@ secure_site_cdn_guard_disable() {
   linked_service="$(secure_site_conf_value LINKED_SERVICE_NAME 2>/dev/null || true)"
   old_linked_enabled="${old_linked_enabled:-0}"
   warn "停用后会立即恢复网站及已关联服务，域名接管 Cloudflare 时不再自动停止"
-  confirm_word "DISABLE" "确认停用请输入 DISABLE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认停用？[y/N] > " || { warn "已取消"; return 0; }
   if [[ "$old_linked_enabled" == "1" ]] && ! secure_site_linked_service_exists "$linked_service"; then
     warn "原关联服务 ${linked_service:-（空）} 已不存在，将解除失效联动后继续恢复网络"
     secure_site_conf_set LINKED_SERVICE_ENABLED 0 || return 1
@@ -9374,7 +9383,7 @@ secure_site_install_or_update() {
   echo
   warn "将安装或使用 Nginx、Certbot、dig，并放行公网 TCP/80、TCP/443"
   warn "会清理旧与 DMITBox 建站专用规则，但不会清空其他 nftables/iptables/UFW 规则"
-  confirm_word "SITE" "确认请输入 SITE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认？[y/N] > " || { warn "已取消"; return 0; }
 
   pkg_install nginx certbot curl openssl python3
   have_cmd nginx || { warn "Nginx 安装失败"; return 1; }
@@ -9520,7 +9529,7 @@ secure_site_remove_site() {
   warn "移除后 https://${domain} 将停止访问"
   warn "不会卸载 Nginx/Certbot，也不会删除 Let's Encrypt 证书"
   info "若没有其他 Nginx 网站，将同时停止并禁用 Nginx，避 IP 地址显示默认欢迎页"
-  confirm_word "REMOVE" "确认移除网站请输入 REMOVE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认移除网站？[y/N] > " || { warn "已取消"; return 0; }
 
   rollback="$(secure_site_prepare_rollback)" || { warn "创建回滚备份失败"; return 1; }
   if ! ensure_dir "$SECURE_SITE_BACKUP_DIR" || \
@@ -10330,7 +10339,7 @@ reverse_proxy_install_or_update() {
     warn "本机已有“轻量建站”：增加反代后，整套 Nginx 自动停站将不再满足“无其他网站”条件"
     info "这是为了避免 Cloudflare 状态变化时误停这个反代；轻量网站状态页会给出相应提示"
   fi
-  confirm_word "PROXY" "确认安装反代请输入 PROXY > " || { warn "已取消"; return 0; }
+  confirm_yes "确认安装反代？[y/N] > " || { warn "已取消"; return 0; }
 
   ensure_dir "$REVERSE_PROXY_CONF_DIR" || return 1
   ensure_dir "$REVERSE_PROXY_NGINX_DIR" || return 1
@@ -10466,7 +10475,7 @@ reverse_proxy_remove() {
   reverse_proxy_meta_is_managed "$meta" || { warn "该域名不是脚本管理的反代"; return 1; }
   reverse_proxy_nginx_is_managed "$nginx_file" || { warn "Nginx 配置已被人工修改，拒绝自动删除"; return 1; }
   warn "将移除 https://${domain} 的反代；不会删除后端服务或 Let's Encrypt 证书"
-  confirm_word "REMOVE" "确认移除请输入 REMOVE > " || { warn "已取消"; return 0; }
+  confirm_yes "确认移除？[y/N] > " || { warn "已取消"; return 0; }
   reverse_proxy_select_paths
   rollback="$(reverse_proxy_prepare_rollback "$domain" "$meta" "$nginx_file")" || return 1
   ensure_dir "$REVERSE_PROXY_BACKUP_DIR" || {
@@ -11366,7 +11375,7 @@ common_firewall_block_source_ui() {
     confirm="BLOCK-ALL"
   fi
   warn "该规则将丢弃此来源访问本机的流量"
-  confirm_word "$confirm" "确认封禁请输入 ${confirm} > " || { info "已取消"; return 0; }
+  confirm_yes "确认封禁？[y/N] > " || { info "已取消"; return 0; }
   if [[ "$backend" == "firewalld" ]]; then
     zone="$(common_firewall_firewalld_zone)" || { warn "无法确定 firewalld 入站区域"; return 1; }
   fi
@@ -11392,11 +11401,11 @@ common_firewall_delete_rules_ui() {
   case "$choice" in
     1)
       read_tty id "输入规则 ID > " ""
-      confirm_word "DELETE" "确认删除请输入 DELETE > " || { info "已取消"; return 0; }
+      confirm_yes "确认删除？[y/N] > " || { info "已取消"; return 0; }
       common_firewall_remove_rule_by_id "$id"
       ;;
     2)
-      confirm_word "CLEAR" "确认删除全部脚本规则请输入 CLEAR > " || { info "已取消"; return 0; }
+      confirm_yes "确认删除全部脚本规则？[y/N] > " || { info "已取消"; return 0; }
       mapfile -t ids < <(awk -F '|' 'NR > 1 && NF {print $1}' "$COMMON_FIREWALL_REGISTRY")
       for id in "${ids[@]}"; do
         [[ -n "$id" ]] || continue
@@ -11513,9 +11522,9 @@ common_firewall_safe_enable() {
   warn "启用防火墙可能影响未显示的服务；请保持当前 SSH 会话并准备 VPS 控制台"
   if [[ "$confirm_token" == "COEXIST" ]]; then
     warn "输入 COEXIST 表示保留现有规则，并确认同时启用新的防火墙管理器"
-    confirm_word "COEXIST" "确认共存并启用请输入 COEXIST > " || { info "已取消，原规则未改动"; return 0; }
+    confirm_yes "确认共存并启用？[y/N] > " || { info "已取消，原规则未改动"; return 0; }
   else
-    confirm_word "ENABLE" "确认启用请输入 ENABLE > " || { info "已取消"; return 0; }
+    confirm_yes "确认启用？[y/N] > " || { info "已取消"; return 0; }
   fi
   if (( needs_netfilter_backup == 1 )); then
     common_firewall_backup_netfilter || return 1
@@ -11696,7 +11705,7 @@ common_firewall_disable_ui() {
   fi
   warn "停用 ${backend} 后，本机入站保护将不再生效"
   warn "永久规则和脚本记录会保留，重新启用后可继续使用"
-  confirm_word "DISABLE" "确认停用请输入 DISABLE > " || { info "已取消"; return 0; }
+  confirm_yes "确认停用？[y/N] > " || { info "已取消"; return 0; }
   case "$backend" in
     ufw)
       LC_ALL=C ufw --force disable >/dev/null 2>&1 || { warn "UFW 停用失败"; return 1; }

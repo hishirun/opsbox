@@ -121,7 +121,7 @@ else:
         for args in ('0 150 4096', '1000 0 4096', '1000001 1 4096', '1000 1 0', '1.5 10 4096'):
             self.assertNotEqual(run('tcp_window_buffer_bytes ' + args).returncode, 0)
 
-    def fixed_apply(self, data='FIXED\n', extra=None):
+    def fixed_apply(self, data='y\n', extra=None):
         return run(
             'TUNE_SYSCTL_FILE="$TEST_ROOT/tcp.conf"; '
             'DMIT_TCP_DEFAULT_FILE="$TEST_ROOT/dmit.conf"; '

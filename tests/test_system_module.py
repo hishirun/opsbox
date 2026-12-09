@@ -169,12 +169,12 @@ class NavigationTests(unittest.TestCase):
     def test_main_categories_and_route(self):
         result = subprocess.run(['bash', str(ROOT / 'opsbox.sh')], input='0\n', text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for name in ['代理与转发', '网络与调优', '系统维护', 'SSH 与安全', '网站与反代', '测试与云主机', '备份与恢复', '高影响操作']:
+        for name in ['系统与维护', '代理与转发', '网络与调优', 'SSH 与安全', '建站与反代', '诊断与云主机', '备份与高危']:
             self.assertIn(name, result.stdout)
         result = subprocess.run(
             ['bash', '-c', f'source {shlex.quote(str(ROOT / "opsbox.sh"))}; '
              'dispatch() { echo "ROUTE:$1"; }; network_tools_menu'],
-            input='5\n0\n', text=True, capture_output=True,
+            input='3\n0\n', text=True, capture_output=True,
         )
         self.assertIn('ROUTE:tcp', result.stdout)
         self.assertNotIn('ROUTE:proxy', result.stdout)

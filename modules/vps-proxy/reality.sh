@@ -198,8 +198,8 @@ update_reality() {
 }
 
 uninstall_reality() {
-    read -p "$(echo -e "${YELLOW}确认卸载 Xray(含 Reality)？[输入 yes 确认]: ${NC}")" a
-    [ "$a" != "yes" ] && { log_info "已取消"; return 0; }
+    read -r -p "$(echo -e "${YELLOW}确认卸载 Xray(含 Reality)？[y/N]: ${NC}")" a
+    case "$a" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     run_xray_installer remove --purge || { log_error "Xray 卸载失败"; return 1; }
     rm -f "$META_FILE"
     log_info "Xray 已卸载"

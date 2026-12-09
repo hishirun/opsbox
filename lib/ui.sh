@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared, dependency-free terminal presentation. Importing this file has no side effects.
-OPSBOX_VERSION=${OPSBOX_VERSION:-1.4.1}
+OPSBOX_VERSION=${OPSBOX_VERSION:-1.5.0}
 OPSBOX_HOME_RC=20
 OPSBOX_QUIT_RC=21
 UI_RESET='' UI_BOLD='' UI_ACCENT='' UI_DIM='' UI_GOOD='' UI_WARN=''
@@ -12,16 +12,25 @@ ui_init() {
     UI_RESET='' UI_BOLD='' UI_ACCENT='' UI_DIM='' UI_GOOD='' UI_WARN=''
     UI_SECONDARY='' UI_DANGER=''
     if [[ -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]] && { [[ -t 1 ]] || [[ ${OPSBOX_COLOR:-auto} == always ]]; }; then
-        UI_RESET=$'\033[0m'; UI_BOLD=$'\033[1m'; UI_ACCENT=$'\033[35m'
-        UI_SECONDARY=$'\033[96m'; UI_DANGER=$'\033[91m'
-        UI_DIM=$'\033[90m'; UI_GOOD=$'\033[32m'; UI_WARN=$'\033[33m'
-        case "${TERM:-}" in
-            *256color*|*direct*)
-                UI_ACCENT=$'\033[38;5;183m'; UI_SECONDARY=$'\033[38;5;117m' ;;
-        esac
+        UI_RESET=$'\033[0m'; UI_BOLD=$'\033[1m'
+        UI_DIM=$'\033[90m'; UI_GOOD=$'\033[32m'; UI_WARN=$'\033[33m'; UI_DANGER=$'\033[91m'
+        if ui_anime; then
+            UI_ACCENT=$'\033[35m'; UI_SECONDARY=$'\033[96m'
+            case "${TERM:-}" in
+                *256color*|*direct*)
+                    UI_ACCENT=$'\033[38;5;183m'; UI_SECONDARY=$'\033[38;5;117m' ;;
+            esac
+        else
+            UI_ACCENT=$'\033[36m'; UI_SECONDARY=$'\033[94m'
+            case "${TERM:-}" in
+                *256color*|*direct*)
+                    UI_ACCENT=$'\033[38;5;75m'; UI_SECONDARY=$'\033[38;5;110m' ;;
+            esac
+        fi
     fi
 }
-ui_anime() { [[ ${OPSBOX_THEME:-anime} != plain ]]; }
+ui_anime() { [[ ${OPSBOX_THEME:-clean} == anime ]]; }
+ui_plain() { [[ ${OPSBOX_THEME:-clean} == plain ]]; }
 ui_columns() {
     local columns=${COLUMNS:-80}
     [[ $columns =~ ^[0-9]{2,3}$ ]] || columns=80
@@ -36,7 +45,7 @@ ui_rule() {
     printf '  %s%s%s\n' "$UI_DIM" "${line// /─}" "$UI_RESET"
 }
 ui_header() {
-    local title=${1:-首页} description=${2:-}
+    local title=${1:-主菜单} description=${2:-}
     if [[ -t 1 && ${TERM:-dumb} != dumb && ${OPSBOX_CLEAR:-1} != 0 ]]; then
         printf '\033[2J\033[H'
     fi
@@ -47,8 +56,9 @@ ui_header() {
         fi
         printf '\n  %s(ฅ\047ω\047ฅ)%s  %s%s%s\n' "$UI_ACCENT" "$UI_RESET" "$UI_BOLD" "$title" "$UI_RESET"
     else
-        printf '\n  %s%sOpsBox%s  %sv%s%s\n' "$UI_BOLD" "$UI_ACCENT" "$UI_RESET" "$UI_DIM" "$OPSBOX_VERSION" "$UI_RESET"
-        printf '  %s%s%s\n' "$UI_BOLD" "$title" "$UI_RESET"
+        printf '\n  %s%sOpsBox%s %sv%s%s  %s·%s  %s%s%s\n' \
+            "$UI_BOLD" "$UI_ACCENT" "$UI_RESET" "$UI_DIM" "$OPSBOX_VERSION" "$UI_RESET" \
+            "$UI_DIM" "$UI_RESET" "$UI_BOLD" "$title" "$UI_RESET"
     fi
     [[ -z $description ]] || printf '  %s%s%s\n' "$UI_DIM" "$description" "$UI_RESET"
     ui_rule
@@ -61,14 +71,14 @@ ui_section() {
 ui_item() {
     local accent=$UI_ACCENT text_color=''
     if [[ ${4:-} == danger ]]; then accent=$UI_DANGER; text_color=$UI_DANGER; fi
-    if ui_anime; then
-        printf '  %s[%2s]%s  ' "$accent" "$1" "$UI_RESET"
-    else
+    if ui_plain; then
         printf '  %s%2s%s  ' "$accent" "$1" "$UI_RESET"
+    else
+        printf '  %s[%2s]%s  ' "$accent" "$1" "$UI_RESET"
     fi
     printf '%s%s%s' "$text_color" "$2" "$UI_RESET"
     if [[ -n ${3:-} ]]; then
-        if (( $(ui_columns) >= 76 )); then
+        if (( $(ui_columns) >= 64 )); then
             printf '  %s%s%s' "$UI_DIM" "$3" "$UI_RESET"
         fi
     fi
@@ -81,7 +91,7 @@ ui_category_pair() {
 }
 ui_controls() {
     ui_rule
-    printf '  %s0/b 返回  ·  h 首页  ·  q 退出%s\n' "$UI_DIM" "$UI_RESET"
+    printf '  %s0/b 返回  ·  h 首页  ·  / 搜索  ·  q 退出%s\n' "$UI_DIM" "$UI_RESET"
 }
 ui_prompt() { printf '\n  %s选择 › %s' "$UI_ACCENT" "$UI_RESET" >&2; }
 ui_read() {
@@ -94,6 +104,27 @@ ui_read() {
         b|B) __ui_value=0 ;;
     esac
     printf -v "$__ui_name" '%s' "$__ui_value"
+}
+# Three-tier confirmation:
+# - ui_confirm "提示文案"              -> Level 1: [y/N] (accepts y/Y/yes/YES; respects OPSBOX_YES=1)
+# - ui_confirm "提示文案" "DD"         -> Level 2: exact danger word (never bypassed by OPSBOX_YES)
+ui_confirm() {
+    local __ui_msg=${1:-确认继续？} __ui_word=${2:-} __ui_ans=''
+    if [[ -n $__ui_word ]]; then
+        printf '  %s%s（输入 %s 确认，留空取消）：%s' "$UI_DANGER" "$__ui_msg" "$__ui_word" "$UI_RESET" >&2
+        IFS= read -r __ui_ans || return 1
+        [[ "$__ui_ans" == "$__ui_word" ]]
+        return
+    fi
+    if [[ ${OPSBOX_YES:-0} == 1 ]]; then
+        return 0
+    fi
+    printf '  %s%s [y/N]: %s' "$UI_WARN" "$__ui_msg" "$UI_RESET" >&2
+    IFS= read -r __ui_ans || return 1
+    case "$__ui_ans" in
+        y|Y|yes|YES|Yes) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 ui_pause() {
     local __ui_reply=''

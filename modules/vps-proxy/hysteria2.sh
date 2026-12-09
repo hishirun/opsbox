@@ -115,8 +115,8 @@ EOF
 }
 
 uninstall_hy2() {
-    read -p "$(echo -e "${YELLOW}确认卸载 Hysteria2？[输入 yes 确认]: ${NC}")" a
-    [ "$a" != "yes" ] && { echo "已取消"; return 0; }
+    read -r -p "$(echo -e "${YELLOW}确认卸载 Hysteria2？[y/N]: ${NC}")" a
+    case "$a" in y|Y|yes|YES|Yes) ;; *) echo "已取消"; return 0 ;; esac
     systemctl stop hysteria-server.service 2>/dev/null || true
     systemctl disable hysteria-server.service 2>/dev/null || true
     rm -f /etc/systemd/system/hysteria-server.service

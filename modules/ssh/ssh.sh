@@ -79,7 +79,7 @@ change_password() {
 }
 
 change_port() {
-    local port answer
+    local port
     read -r -p '新的 SSH 端口 [1-65535，空白取消]: ' port || return 1
     [[ -n "$port" ]] || return 0
     if [[ ! "$port" =~ ^[0-9]{1,5}$ ]]; then
@@ -93,24 +93,19 @@ change_port() {
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet ssh.socket; then
         echo '检测到 ssh.socket，请通过系统工具修改 socket 监听端口。' >&2; return 1
     fi
-    read -r -p "将 SSH 端口改为 $port？[yes/N]: " answer || return 1
-    [[ "$answer" == yes ]] || return 0
+    ui_confirm "将 SSH 端口改为 $port？" || return 0
     apply_setting Port "$port"
 }
 
 enable_password_login() {
-    local answer
     echo '此操作仅启用全局 PasswordAuthentication，保留现有用户和 root 登录限制。'
-    read -r -p '确认启用密码登录？[yes/N]: ' answer || return 1
-    [[ "$answer" == yes ]] || return 0
+    ui_confirm '确认启用密码登录？' || return 0
     apply_setting PasswordAuthentication yes
 }
 
 enable_root_login() {
-    local answer
     echo '此操作允许 root 登录。密码登录是否可用仍由 PasswordAuthentication 和 Match 规则决定。'
-    read -r -p '确认允许 root 登录？[yes/N]: ' answer || return 1
-    [[ "$answer" == yes ]] || return 0
+    ui_confirm '确认允许 root 登录？' || return 0
     apply_setting PermitRootLogin yes
 }
 

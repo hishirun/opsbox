@@ -163,8 +163,8 @@ EOF
 
 uninstall_trojan() {
     if [ ! -f "$SERVICE_FILE" ]; then log_error "Trojan 未安装"; return 0; fi
-    read -p "$(echo -e "${YELLOW}确认卸载 Trojan？[输入 yes 确认]: ${NC}")" a
-    [ "$a" != "yes" ] && { log_info "已取消"; return 0; }
+    read -r -p "$(echo -e "${YELLOW}确认卸载 Trojan？[y/N]: ${NC}")" a
+    case "$a" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     systemctl stop trojan-go 2>/dev/null || true
     systemctl disable trojan-go 2>/dev/null || true
     rm -f "$SERVICE_FILE" "$BIN_PATH"

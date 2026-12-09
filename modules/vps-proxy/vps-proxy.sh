@@ -66,9 +66,8 @@ main() {
         ui_item 6 'Trojan'
         ui_item 7 'VLESS Reality' 'Xray'
         ui_item 8 'Shadow-TLS v3'
-        ui_item 9 'TCP / BBR 调优' '统一网络模块'
-        ui_item 10 'AnyTLS + Reality' 'sing-box'
-        ui_item 11 'SOCKS5 / HTTP / HTTPS'
+        ui_item 9 'AnyTLS + Reality' 'sing-box'
+        ui_item 10 'SOCKS5 / HTTP / HTTPS'
         ui_controls
         ui_read choice || return $?
         case "$choice" in
@@ -80,14 +79,8 @@ main() {
             6) run_script trojan.sh ;;
             7) run_script reality.sh ;;
             8) run_script shadow-tls.sh ;;
-            9)
-                if [[ -f "$SCRIPT_DIR/../system/manage.sh" ]]; then
-                    bash "$SCRIPT_DIR/../system/manage.sh" tcp
-                else
-                    echo '请安装完整 OpsBox 后运行 opsbox tcp。'
-                fi ;;
-            10) run_script anytls-reality.sh ;;
-            11) run_script socks-http.sh ;;
+            9) run_script anytls-reality.sh ;;
+            10) run_script socks-http.sh ;;
             0) return 0 ;;
             *) echo '请输入有效选项。'; continue ;;
         esac

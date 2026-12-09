@@ -64,13 +64,13 @@ restore_menu() {
         case "$choice" in
             1) env_snapshot; pause_for_return ;;
             2)
-                if confirm_word RESTORE '将还原网络、TCP 和 SSH，确认请输入 RESTORE: '; then
+                if confirm_yes '将还原网络、TCP 和 SSH，确认继续？[y/N]: '; then
                     restore_all
                 fi
                 pause_for_return ;;
             3) tcpfit_rollback_all; pause_for_return ;;
             4)
-                if confirm_word MIGRATE '迁移会修改旧网站配置和本脚本旧规则，确认请输入 MIGRATE: '; then
+                if confirm_yes '迁移会修改旧网站配置和本脚本旧规则，确认继续？[y/N]: '; then
                     secure_site_cleanup_legacy_firewall_on_start
                     secure_site_select_nginx_paths
                     secure_site_migrate_legacy_site

@@ -536,8 +536,8 @@ update_singbox() {
 
 uninstall_proxy() {
     if [ ! -f "$SERVICE_FILE" ] && [ ! -d "$CONF_DIR" ]; then log_error "SOCKS5/HTTP 代理未安装"; return 0; fi
-    read -r -p "确认卸载 SOCKS5/HTTP 代理？不会删除共享的 sing-box 二进制 [输入 yes 确认]: " answer
-    [ "$answer" = "yes" ] || { log_info "已取消"; return 0; }
+    read -r -p "确认卸载 SOCKS5/HTTP 代理？不会删除共享的 sing-box 二进制 [y/N]: " answer
+    case "$answer" in y|Y|yes|YES|Yes) ;; *) log_info "已取消"; return 0 ;; esac
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
     systemctl disable "$SERVICE_NAME" >/dev/null 2>&1 || true
     rm -f "$SERVICE_FILE"

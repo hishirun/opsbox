@@ -100,6 +100,8 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((module / "data/log").read_text(), "existing log\n")
             launched = subprocess.run([str(root / "bin/opsbox")], text=True, capture_output=True)
             self.assertEqual(launched.stdout, "OpsBox installed\n")
+            alias_launched = subprocess.run([str(root / "bin/ob")], text=True, capture_output=True)
+            self.assertEqual(alias_launched.stdout, "OpsBox installed\n")
 
     def test_refuses_unrelated_destination(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -29,7 +29,7 @@ def module_run(code, data=''):
 
 class MenuNavigationTests(unittest.TestCase):
     def test_home_overview_is_one_selection_and_one_pause(self):
-        result = root_run('dispatch() { printf "EXEC:%s\\n" "$*"; }; main', '1\n\nq\n')
+        result = root_run('dispatch() { printf "EXEC:%s\\n" "$*"; }; main', 'overview\n\nq\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count('EXEC:overview'), 1)
         self.assertEqual(result.stderr.count('回车继续'), 1)
@@ -41,8 +41,8 @@ class MenuNavigationTests(unittest.TestCase):
         self.assertIn('EXEC:proxy snell', result.stdout)
         self.assertNotIn('回车继续', result.stderr)
 
-    def test_home_nine_opens_dd_without_intermediate_category(self):
-        result = root_run('run_module() { printf "MODULE:%s\\n" "$*"; return 130; }; main', '9\nq\n')
+    def test_dd_command_and_recovery_group_route_cleanly(self):
+        result = root_run('run_module() { printf "MODULE:%s\\n" "$*"; return 130; }; main', '7\n3\nq\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count('MODULE:system/manage.sh dd'), 1)
         self.assertIn('DD 重装系统 [高风险]', result.stdout)
@@ -64,14 +64,14 @@ class MenuNavigationTests(unittest.TestCase):
         self.assertNotIn('MUTATION', result.stdout)
 
     def test_home_and_quit_propagate_across_category_and_module(self):
-        home = root_run('run_module() { echo "MODULE:$*"; return 20; }; main', 'p\n1\nq\n')
+        home = root_run('run_module() { echo "MODULE:$*"; return 20; }; main', '2\n1\nq\n')
         self.assertEqual(home.returncode, 0, home.stderr)
         self.assertIn('MODULE:vps-proxy/snell.sh', home.stdout)
-        self.assertEqual(home.stdout.count('快速开始'), 2)
+        self.assertEqual(home.stdout.count('主菜单'), 2)
         self.assertNotIn('回车继续', home.stderr)
-        quit_result = root_run('run_module() { echo "MODULE:$*"; return 21; }; main', 'p\n1\n3\n')
+        quit_result = root_run('run_module() { echo "MODULE:$*"; return 21; }; main', '2\n1\n3\n')
         self.assertEqual(quit_result.returncode, 0, quit_result.stderr)
-        self.assertEqual(quit_result.stdout.count('快速开始'), 1)
+        self.assertEqual(quit_result.stdout.count('主菜单'), 1)
         self.assertNotIn('MODULE:system/manage.sh ports', quit_result.stdout)
 
     def test_system_menu_controls_and_data_input_are_distinct(self):
@@ -118,9 +118,23 @@ class MenuNavigationTests(unittest.TestCase):
         result = root_run('main', 'q\n', {'COLUMNS': '42', 'NO_COLOR': '1', 'OPSBOX_COLOR': 'always'})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('\x1b', result.stdout)
-        self.assertNotIn('p 代理与转发   n', result.stdout)
-        self.assertNotIn('CPU / 内存 / 磁盘', result.stdout)
-        self.assertIn('系统概览', result.stdout)
+        self.assertNotIn('概览 · 端口', result.stdout)
+        self.assertIn('系统与维护', result.stdout)
+
+    def test_ui_confirm_tiers_and_opsbox_yes(self):
+        for reply in ('y\n', 'Y\n', 'yes\n', 'YES\n'):
+            r = root_run('ui_confirm "应用更改？"', reply)
+            self.assertEqual(r.returncode, 0, reply)
+        for reply in ('\n', 'n\n', 'no\n', 'random\n'):
+            r = root_run('ui_confirm "应用更改？"', reply)
+            self.assertNotEqual(r.returncode, 0, reply)
+        # OPSBOX_YES=1 skips Level 1 but NEVER bypasses Level 2 danger word.
+        r = root_run('ui_confirm "应用更改？"', '', {'OPSBOX_YES': '1'})
+        self.assertEqual(r.returncode, 0)
+        r = root_run('ui_confirm "清空系统盘？" DD', 'y\n', {'OPSBOX_YES': '1'})
+        self.assertNotEqual(r.returncode, 0)
+        r = root_run('ui_confirm "清空系统盘？" DD', 'DD\n', {'OPSBOX_YES': '1'})
+        self.assertEqual(r.returncode, 0)
 
     def test_command_line_shortcuts_pass_through_to_system_actions(self):
         for command in ['overview', 'check', 'ports', 'cpu', 'memory', 'services', 'port-check']:
